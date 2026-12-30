@@ -14,7 +14,7 @@ beforeEach(async () => {
   // createWorld() crea una clase de cada mentora con fecha relativa a "hoy"; no nos sirven para fechas fijas.
   await prisma.classSession.deleteMany({ where: { id: { in: [w.claseCarolina.id, w.claseValeria.id] } } });
   actAs(null);
-  // Dentro de la ventana del Módulo 1 (octubre de 2026) y del Módulo 2 (noviembre de 2026).
+  // Después de las clases del Módulo 1 (octubre de 2026) y del Módulo 2 (noviembre de 2026).
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 29) });
 });
 
@@ -99,5 +99,26 @@ describe('GET /api/admin/attendances: filtro por módulo y datos limpios', () =>
       percentage: 0,
     });
     expect(res.body.module).toMatchObject({ number: 3, totalDays: 0, firstDay: null, lastDay: null });
+  });
+
+  it('incluye a las cuentas de doble rol que también son estudiantes (p. ej. una mentora inscrita)', async () => {
+    await prisma.user.update({ where: { id: w.valeria.id }, data: { extraRoles: ['STUDENT'] } });
+    await prisma.classSession.create({
+      data: {
+        title: 'Charla con doble rol',
+        dateStart: new Date(2026, 9, 6, 15),
+        dateEnd: new Date(2026, 9, 6, 17),
+        monthKey: '2026-10',
+        mentorId: w.carolina.id,
+        meetLink: 'https://meet.google.com/abc-defg-hij',
+        enrollments: { create: [{ studentId: w.valeria.id }] },
+        attendances: { create: [{ studentId: w.valeria.id }] },
+      },
+    });
+
+    actAs(w.admin);
+    const res = await read(await getAttendances(request('/api/admin/attendances?moduleNumber=1')));
+    const summaries = [...res.body.studentSummary, ...res.body.inactiveStudentSummary];
+    expect(summaries.find((s: { id: string }) => s.id === w.valeria.id)).toMatchObject({ attendedDays: 1 });
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Video, CheckCircle, ExternalLink } from 'lucide-react';
+import { AlertTriangle, Video, CheckCircle, ExternalLink } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Button } from '@/components/ui/Button';
 import { safeHref } from '@/lib/validators';
@@ -10,6 +10,10 @@ import { Tip } from '@/components/ui/Tip';
 import { useToast } from '@/components/ui/Toast';
 import { formatTime } from '@/lib/format';
 import { logClientError } from '@/lib/client-log';
+
+const RETRY_DELAY_MS = 1500;
+const NOT_REGISTERED =
+  'Tu asistencia no quedó registrada. Vuelve a pulsar el botón; si sigue fallando, avisa a la coordinación.';
 
 interface JoinMeetButtonProps {
   classId: string;
@@ -31,56 +35,71 @@ export default function JoinMeetButton({
   const [attendedTime, setAttendedTime] = useState<string | null>(
     initialAttendedAt ? formatTime(initialAttendedAt) : null,
   );
+  // Aviso persistente (no un toast que se pierde mientras la persona está en Meet): con la regla del 100 %, una
+  // asistencia que no quedó registrada deja sin certificado.
+  const [markError, setMarkError] = useState('');
   const safeMeetLink = safeHref(meetLink);
 
   // La asistencia se registra en segundo plano: abrir Meet no puede esperar a la red, porque en iPhone el navegador
   // bloquea las ventanas que no se abren en el mismo instante del toque.
+  const sendMark = () =>
+    fetch('/api/attendance/mark', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ classId }),
+      // Sigue enviándose aunque la pestaña pase a segundo plano al abrir Meet.
+      keepalive: true,
+    });
+
   const registerAttendance = async () => {
+    setMarkError('');
+    let res: Response;
     try {
-      const res = await fetch('/api/attendance/mark', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId }),
-        // Sigue enviándose aunque la pestaña pase a segundo plano al abrir Meet.
-        keepalive: true,
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        setAttended(true);
-        const target = data.attendedClass as { id: string; title: string } | null;
-        // Varias clases pueden compartir sala: si el clic se contó en otra charla, se aclara en cuál quedó.
-        if (target && target.id !== classId) show('success', `Quedaste presente en «${target.title}».`);
-        setAttendedTime(formatTime(new Date()));
-
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!reduceMotion) {
-          try {
-            confetti({
-              particleCount: 80,
-              spread: 60,
-              origin: { y: 0.7 },
-              colors: ['#D946EF', '#9333EA', '#6366F1', '#14B8A6'],
-            });
-          } catch {
-            // la animación es opcional
-          }
-        }
-
-        if (onAttendanceSuccess) {
-          onAttendanceSuccess();
-        }
-      } else {
-        logClientError('Registro de asistencia:', data.error);
-        show(
-          'error',
-          data.error || 'No pudimos registrar tu asistencia. Avisa a la administración si esto sigue pasando.',
-        );
+      res = await sendMark();
+    } catch (firstError) {
+      // Un corte de red momentáneo (muy común en el celular al cambiar a la app de Meet): un reintento.
+      try {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        res = await sendMark();
+      } catch (err) {
+        logClientError('Error al marcar asistencia:', err ?? firstError);
+        setMarkError(NOT_REGISTERED);
+        return;
       }
-    } catch (err) {
-      logClientError('Error al marcar asistencia:', err);
     }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      logClientError('Registro de asistencia:', `HTTP ${res.status} ${data.error ?? ''}`);
+      setMarkError(
+        res.status === 401
+          ? 'Tu sesión se cerró y la asistencia no quedó registrada. Vuelve a ingresar y pulsa de nuevo el botón.'
+          : data.error || NOT_REGISTERED,
+      );
+      return;
+    }
+
+    setAttended(true);
+    const target = data.attendedClass as { id: string; title: string } | null;
+    // Varias clases pueden compartir sala: si el clic se contó en otra charla, se aclara en cuál quedó.
+    if (target && target.id !== classId) show('success', `Quedaste presente en «${target.title}».`);
+    setAttendedTime(formatTime(new Date()));
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion) {
+      try {
+        confetti({
+          particleCount: 80,
+          spread: 60,
+          origin: { y: 0.7 },
+          colors: ['#D946EF', '#9333EA', '#6366F1', '#14B8A6'],
+        });
+      } catch {
+        // la animación es opcional
+      }
+    }
+
+    onAttendanceSuccess?.();
   };
 
   if (!safeMeetLink) {
@@ -103,7 +122,15 @@ export default function JoinMeetButton({
         Unirme a clase en Google Meet
       </Button>
 
-      {attended ? (
+      {markError && !attended ? (
+        <p
+          role="alert"
+          className="flex items-start gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900"
+        >
+          <AlertTriangle className="mt-px h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <span>{markError}</span>
+        </p>
+      ) : attended ? (
         <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700">
           <CheckCircle className="h-4 w-4 text-emerald-600" />
           <span>¡Asistencia registrada{attendedTime ? ` (${attendedTime})` : ''}!</span>

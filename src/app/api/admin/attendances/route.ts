@@ -90,7 +90,8 @@ export const GET = withAuth('admin/attendances', 'any', async (req, user) => {
 
     const allStudents = await prisma.user.findMany({
       where: {
-        role: 'STUDENT',
+        // También las cuentas de doble rol (p. ej. mentora que además es estudiante), como en Usuarios y Certificados.
+        OR: [{ role: 'STUDENT' }, { extraRoles: { has: 'STUDENT' } }],
         ...(ownClasses ? { enrolledClasses: { some: ownClasses } } : {}),
       },
       select: { id: true, name: true, email: true, memberNumber: true, status: true },
