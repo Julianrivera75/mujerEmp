@@ -38,6 +38,8 @@ async function route(request: NextRequest, requestHeaders: Headers) {
     pathname === '/privacidad' ||
     pathname === '/cookies' ||
     pathname === '/api/health' ||
+    // Los errores del navegador se reportan también desde el login, antes de tener sesión.
+    pathname === '/api/client-errors' ||
     pathname.startsWith('/api/auth/login') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon.ico') ||

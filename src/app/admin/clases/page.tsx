@@ -55,7 +55,9 @@ export default function AdminClassesPage() {
   const [mentors, setMentors] = useState<SimpleUser[]>([]);
   const [students, setStudents] = useState<SimpleUser[]>([]);
   const [usersReady, setUsersReady] = useState(false);
+  const [usersError, setUsersError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [classesError, setClassesError] = useState('');
   const [selectedMonth, setSelectedMonth] = useState(() => monthKeyOf(new Date()));
   const months = useMemo(() => monthOptions(), []);
   const classGroups = useMemo(() => groupClassItems(classes), [classes]);
@@ -76,12 +78,20 @@ export default function AdminClassesPage() {
         fetch('/api/admin/users?role=MENTOR&status=ACTIVO'),
         fetch('/api/admin/users?role=STUDENT&status=ACTIVO'),
       ]);
-      const mentorsData = await mentorsRes.json();
-      const studentsData = await studentsRes.json();
+      const mentorsData = await mentorsRes.json().catch(() => ({}));
+      const studentsData = await studentsRes.json().catch(() => ({}));
+      // Sin la lista de mentoras no se puede asignar ninguna: se avisa en vez de abrir un formulario vacío.
+      if (!mentorsRes.ok || !studentsRes.ok) {
+        logClientError('Error al cargar las personas:', `HTTP ${mentorsRes.status}/${studentsRes.status}`);
+        setUsersError('No se pudo cargar la lista de mentoras y estudiantes.');
+        return;
+      }
+      setUsersError('');
       setMentors((mentorsData.users || []) as ManagedUser[]);
       setStudents((studentsData.users || []) as ManagedUser[]);
     } catch (err) {
       logClientError('Error al cargar las personas:', err);
+      setUsersError('Error de conexión al cargar la lista de mentoras y estudiantes.');
     } finally {
       setUsersReady(true);
     }
@@ -90,11 +100,18 @@ export default function AdminClassesPage() {
   const loadClasses = async (monthKey: string) => {
     try {
       setLoading(true);
+      setClassesError('');
       const classesRes = await fetch(`/api/classes?monthKey=${monthKey}`);
-      const classesData = await classesRes.json();
+      const classesData = await classesRes.json().catch(() => ({}));
+      if (!classesRes.ok) {
+        logClientError('Error al cargar las clases:', `HTTP ${classesRes.status}`);
+        setClassesError(classesData.error || 'No se pudieron cargar las clases.');
+        return;
+      }
       setClasses(classesData.classes || []);
     } catch (err) {
       logClientError('Error al cargar las clases:', err);
+      setClassesError('Error de conexión al cargar las clases.');
     } finally {
       setLoading(false);
     }
@@ -169,12 +186,40 @@ export default function AdminClassesPage() {
             >
               Revisar inscripciones
             </Button>
-            <Button leftIcon={<PlusCircle className="h-4 w-4" />} onClick={handleOpenCreate} disabled={!usersReady}>
+            <Button
+              leftIcon={<PlusCircle className="h-4 w-4" />}
+              onClick={handleOpenCreate}
+              disabled={!usersReady || Boolean(usersError) || mentors.length === 0}
+            >
               Programar nueva clase
             </Button>
           </div>
         }
       />
+
+      {(usersError || classesError) && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>{usersError || classesError}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (usersError) void loadUsers();
+              if (classesError) void loadClasses(selectedMonth);
+            }}
+          >
+            Reintentar
+          </Button>
+        </div>
+      )}
+      {usersReady && !usersError && mentors.length === 0 && (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          No hay mentoras activas. Activa o crea una mentora en Usuarios para poder programar clases.
+        </p>
+      )}
 
       <Card variant="glass" className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
@@ -199,7 +244,7 @@ export default function AdminClassesPage() {
           <SkeletonCard />
           <SkeletonCard />
         </div>
-      ) : classes.length === 0 ? (
+      ) : classesError ? null : classes.length === 0 ? (
         <Card variant="glass" className="p-0">
           <EmptyState
             icon={CalendarIcon}

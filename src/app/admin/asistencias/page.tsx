@@ -64,6 +64,7 @@ export default function AdminAttendancePage() {
   const [moduleInfo, setModuleInfo] = useState<ModuleInfo | null>(null);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [moduleFilter, setModuleFilter] = useState('');
   const [includeTest, setIncludeTest] = useState(false);
@@ -79,14 +80,22 @@ export default function AdminAttendancePage() {
       const params = new URLSearchParams();
       if (moduleFilter) params.set('moduleNumber', moduleFilter);
       if (includeTest) params.set('includeTest', 'true');
+      setLoadError('');
       const res = await fetch(`/api/admin/attendances?${params}`);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      // Un fallo no puede verse como "sin registros": se avisa y se ofrece reintentar.
+      if (!res.ok) {
+        logClientError('Error cargando asistencias:', `HTTP ${res.status}`);
+        setLoadError(data.error || 'No se pudieron cargar las asistencias.');
+        return;
+      }
       setDays(data.days || []);
       setStudentSummary(data.studentSummary || []);
       setInactiveStudentSummary(data.inactiveStudentSummary || []);
       setModuleInfo(data.module ?? null);
     } catch (err) {
       logClientError('Error cargando asistencias:', err);
+      setLoadError('Error de conexión al cargar las asistencias.');
     } finally {
       setLoading(false);
     }
@@ -219,6 +228,18 @@ export default function AdminAttendancePage() {
           </Button>
         }
       />
+
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>{loadError} Los datos de abajo pueden estar incompletos.</span>
+          <Button variant="secondary" size="sm" onClick={() => void loadAttendances()}>
+            Reintentar
+          </Button>
+        </div>
+      )}
 
       <Card variant="glass" className="p-4 sm:p-6">
         <h2 className="mb-1 flex items-center gap-2 font-display text-lg font-bold text-slate-800">

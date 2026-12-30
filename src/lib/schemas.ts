@@ -465,3 +465,24 @@ export const revokeCertificateOverrideSchema = z.object({
   id: requiredId('Falta la autorización/bloqueo a revertir.'),
   revokedReason: optionalText(500),
 });
+
+/** Quita datos personales que un mensaje de error del navegador podría arrastrar (correos y números largos). */
+const redactClientText = (value: string) =>
+  value
+    .replace(/[^\s@]+@[^\s@]+/g, '[correo]')
+    .replace(/\d{6,}/g, '[número]')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Error ocurrido en el navegador, enviado para que quede en los registros del servidor. */
+export const clientErrorSchema = z.object({
+  context: z.string().min(1).max(120).transform(redactClientText),
+  message: z.string().max(300).optional().default('').transform(redactClientText),
+  // Solo la ruta, sin parámetros (pueden llevar ids o búsquedas).
+  path: z
+    .string()
+    .max(200)
+    .optional()
+    .default('')
+    .transform((v) => v.split(/[?#]/)[0]),
+});

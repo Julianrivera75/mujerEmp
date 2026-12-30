@@ -66,9 +66,12 @@ export function FileDropZone({
   const [errors, setErrors] = useState<string[]>([]);
 
   const busy = pending.length > 0;
+  // Referencia en vez de dependencia: una función creada en cada render del padre dispararía el efecto sin fin.
+  const onBusyChangeRef = useRef(onBusyChange);
+  onBusyChangeRef.current = onBusyChange;
   useEffect(() => {
-    onBusyChange?.(busy);
-  }, [busy, onBusyChange]);
+    onBusyChangeRef.current?.(busy);
+  }, [busy]);
 
   // Si se cierra el formulario a mitad de una subida, se cancela.
   useEffect(() => {

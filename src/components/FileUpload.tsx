@@ -45,9 +45,13 @@ export default function FileUpload({
 
   const busy = phase === 'preparing' || phase === 'uploading';
 
+  // El aviso se guarda en una referencia: quien lo pasa suele crear la función en cada render, y depender de ella
+  // volvía a disparar el efecto en cada render (bucle infinito que dejaba el formulario de clases al 100 % de CPU).
+  const onBusyChangeRef = useRef(onBusyChange);
+  onBusyChangeRef.current = onBusyChange;
   useEffect(() => {
-    onBusyChange?.(busy);
-  }, [busy, onBusyChange]);
+    onBusyChangeRef.current?.(busy);
+  }, [busy]);
 
   // Libera la vista previa al cambiar de archivo o al cerrar el componente.
   useEffect(() => {

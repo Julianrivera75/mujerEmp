@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Highlight } from '@/components/ui/Highlight';
 import { rankMatches } from '@/lib/text-search';
-import { Users, UserPlus, Search, Edit3, UserX, KeyRound } from 'lucide-react';
+import { AlertTriangle, Users, UserPlus, Search, Edit3, UserX, KeyRound } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
@@ -30,6 +30,7 @@ import { logClientError } from '@/lib/client-log';
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -48,11 +49,19 @@ export default function AdminUsersPage() {
   const loadData = async () => {
     try {
       setLoading(true);
+      setLoadError('');
       const usersRes = await fetch('/api/admin/users');
-      const usersData = await usersRes.json();
+      const usersData = await usersRes.json().catch(() => ({}));
+      // Un fallo no puede verse como "no hay usuarios": se muestra el error con la opción de reintentar.
+      if (!usersRes.ok) {
+        logClientError('Error cargando usuarios:', `HTTP ${usersRes.status}`);
+        setLoadError(usersData.error || 'No se pudo cargar la lista de usuarios.');
+        return;
+      }
       setUsers(usersData.users || []);
     } catch (err) {
       logClientError('Error cargando usuarios:', err);
+      setLoadError('Error de conexión al cargar la lista de usuarios.');
     } finally {
       setLoading(false);
     }
@@ -216,6 +225,17 @@ export default function AdminUsersPage() {
               <SkeletonRow key={i} />
             ))}
           </div>
+        ) : loadError ? (
+          <EmptyState
+            icon={AlertTriangle}
+            title="No se pudo cargar la lista"
+            description={loadError}
+            action={
+              <Button variant="secondary" onClick={() => void loadData()}>
+                Reintentar
+              </Button>
+            }
+          />
         ) : filteredUsers.length === 0 ? (
           <EmptyState
             icon={Users}

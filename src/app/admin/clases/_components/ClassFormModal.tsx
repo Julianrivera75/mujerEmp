@@ -139,6 +139,8 @@ export function ClassFormModal({
   const uploading = busySlots.size > 0;
   const setSlotBusy = (index: number, busy: boolean) =>
     setBusySlots((prev) => {
+      // Sin cambio, se devuelve el mismo Set para que React no vuelva a renderizar.
+      if (prev.has(index) === busy) return prev;
       const next = new Set(prev);
       if (busy) next.add(index);
       else next.delete(index);
