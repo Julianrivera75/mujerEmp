@@ -17,7 +17,18 @@ beforeEach(async () => {
   await resetDb();
   w = await createWorld();
   actAs(null);
-  // Dentro de la ventana de descarga del Módulo 1 (últimos 5 días de octubre de 2026).
+  // El certificado se abre al terminar el módulo: una clase del programa en octubre (sin Sofia inscrita) marca el
+  // Módulo 1 como terminado el 6, y "ahora" es el 29.
+  await prisma.classSession.create({
+    data: {
+      title: 'Charla del Módulo 1',
+      dateStart: new Date(2026, 9, 6, 15),
+      dateEnd: new Date(2026, 9, 6, 17),
+      monthKey: '2026-10',
+      mentorId: w.carolina.id,
+      meetLink: 'https://meet.google.com/abc-defg-hij',
+    },
+  });
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 29) });
 });
 

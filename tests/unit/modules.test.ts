@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CERTIFICATE_MODULES, attendancePercentage, certificateOpensAt } from '@/lib/modules';
-
-describe('certificateOpensAt', () => {
-  it('abre en los últimos 5 días del mes del módulo', () => {
-    expect(certificateOpensAt('2026-10')).toEqual(new Date(2026, 9, 27)); // 27 al 31 de octubre
-    expect(certificateOpensAt('2026-11')).toEqual(new Date(2026, 10, 26)); // noviembre tiene 30 días
-    expect(certificateOpensAt('2027-02')).toEqual(new Date(2027, 1, 24)); // febrero de 2027 tiene 28 días
-  });
-});
+import { CERTIFICATE_MODULES, attendancePercentage } from '@/lib/modules';
 
 describe('attendancePercentage', () => {
   it('redondea y evita dividir entre cero', () => {

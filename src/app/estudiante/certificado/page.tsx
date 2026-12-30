@@ -15,7 +15,7 @@ interface ModuleState {
   title: string;
   issuedOn: string;
   status: ModuleStatus;
-  opensAt: string;
+  opensAt: string | null;
 }
 
 interface CertificatesResponse {
@@ -32,6 +32,8 @@ export default function StudentCertificatesPage() {
   const [data, setData] = useState<CertificatesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // Error al generar un certificado: se muestra sobre las tarjetas, sin ocultarlas (antes reemplazaba la página).
+  const [actionError, setActionError] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [working, setWorking] = useState<number | null>(null);
   const previewRef = useRef<HTMLElement>(null);
@@ -70,11 +72,13 @@ export default function StudentCertificatesPage() {
   const openPreview = async (module: ModuleState) => {
     if (!data?.student.studentNumber) return;
     setWorking(module.number);
+    setActionError('');
     try {
       const res = await fetch(`/api/certificates/pdf?moduleNumber=${module.number}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error || 'No pudimos generar el certificado. Inténtalo de nuevo.');
+        logClientError('Error generando el certificado:', `HTTP ${res.status}`);
+        setActionError(body.error || 'No pudimos generar el certificado. Inténtalo de nuevo.');
         return;
       }
       const blob = await res.blob();
@@ -90,7 +94,7 @@ export default function StudentCertificatesPage() {
       document.body.removeChild(link);
     } catch (err) {
       logClientError('Error generando el certificado:', err);
-      setError('No pudimos generar el certificado. Inténtalo de nuevo.');
+      setActionError('No pudimos generar el certificado. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
       setWorking(null);
     }
@@ -108,8 +112,7 @@ export default function StudentCertificatesPage() {
         </Link>
         <h1 className="font-display text-2xl font-bold text-slate-800 sm:text-3xl">Certificados por módulo</h1>
         <p className="mt-0.5 text-xs text-slate-500">
-          Cada módulo se certifica al terminar el mes. Cada uno tiene su propia regla de asistencia: consulta el detalle
-          en su tarjeta.
+          Cada módulo se certifica cuando termina su última clase, con asistencia a todos los días del módulo.
         </p>
       </div>
 
@@ -125,6 +128,15 @@ export default function StudentCertificatesPage() {
             <div className="no-print mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
               Tu número de estudiante aún no está registrado. Comunícate con la administración para poder descargar tus
               certificados.
+            </div>
+          )}
+
+          {actionError && (
+            <div
+              role="alert"
+              className="no-print mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            >
+              {actionError}
             </div>
           )}
 
@@ -164,16 +176,19 @@ export default function StudentCertificatesPage() {
                     rel="noreferrer"
                     leftIcon={<ExternalLink className="h-4 w-4" />}
                   >
-                    Abrir en pestaña nueva
+                    Abrir PDF
                   </Button>
                 </div>
               </div>
-              {/* El soporte de `<embed>` para PDF varía en móvil; el enlace de arriba es el respaldo. */}
+              <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 lg:hidden">
+                Tu certificado está listo. Si no se descargó solo, toca «Descargar»; para verlo, toca «Abrir PDF».
+              </p>
+              {/* En el celular `<embed>` casi nunca muestra el PDF (queda en blanco): solo en pantallas grandes. */}
               <embed
                 src={preview.url}
                 type="application/pdf"
                 aria-label={`Certificado del módulo ${preview.moduleNumber} de ${data.student.name}`}
-                className="h-[600px] w-full rounded-2xl border border-slate-200 shadow-lift"
+                className="hidden h-[600px] w-full rounded-2xl border border-slate-200 shadow-lift lg:block"
               />
             </section>
           )}
@@ -208,7 +223,9 @@ function ModuleCard({
 
       <p className="text-xs text-slate-500">
         {module.status === 'locked'
-          ? `Disponible desde el ${formatDateLong(module.opensAt)}.`
+          ? module.opensAt
+            ? `Disponible desde el ${formatDateLong(module.opensAt)}, al terminar el módulo.`
+            : 'Disponible al terminar el módulo.'
           : module.status === 'no-classes'
             ? 'Este módulo aún no tiene clases registradas para ti.'
             : module.status === 'low-attendance'

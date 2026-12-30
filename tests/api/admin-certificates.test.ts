@@ -113,7 +113,7 @@ describe('GET/PUT /api/admin/certificates/rules', () => {
     }
 
     actAs(w.admin);
-    // Dentro de la ventana de descarga del Módulo 2 (últimos 5 días de noviembre).
+    // Después de la última clase del Módulo 2 (10 de noviembre): ya se puede evaluar la regla.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 28) });
 
     const before = await read(

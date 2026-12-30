@@ -21,9 +21,6 @@ export interface CertificateModule {
 /** Tamaño de los artes originales. */
 export const CERTIFICATE_ART_SIZE = { width: 1776, height: 1296 } as const;
 
-/** Días finales del mes en los que ya se puede descargar el certificado del módulo. */
-const CERTIFICATE_WINDOW_DAYS = 5;
-
 /**
  * Los cinco módulos de la cohorte 2026-2027. El nombre y el número de estudiante son lo único
  * que se estampa sobre el arte; la fecha de emisión y el resto del diseño son fijos.
@@ -77,13 +74,6 @@ export const CERTIFICATE_MODULES: readonly CertificateModule[] = [
 ];
 
 export type ModuleStatus = 'locked' | 'no-classes' | 'low-attendance' | 'available' | 'blocked';
-
-/** Primer instante en que se habilita el certificado: los últimos `CERTIFICATE_WINDOW_DAYS` días del mes del módulo. */
-export function certificateOpensAt(monthKey: string): Date {
-  const [year, month] = monthKey.split('-').map(Number);
-  const lastDay = new Date(year, month, 0).getDate();
-  return new Date(year, month - 1, lastDay - CERTIFICATE_WINDOW_DAYS + 1);
-}
 
 export function attendancePercentage(attended: number, total: number): number {
   return total > 0 ? Math.round((attended / total) * 100) : 0;

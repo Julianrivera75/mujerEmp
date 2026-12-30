@@ -51,7 +51,7 @@ interface EligibilityRow {
 
 const STATUS_LABEL: Record<ModuleStatus, string> = {
   available: 'Disponible',
-  locked: 'Bloqueado por fecha',
+  locked: 'Módulo sin terminar',
   'low-attendance': 'Falta asistencia',
   'no-classes': 'Sin clases',
   blocked: 'Bloqueada por admin',
@@ -664,7 +664,7 @@ export default function AdminCertificatesPage() {
               <Select label="Estado" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="">Todos</option>
                 <option value="available">Disponible</option>
-                <option value="locked">Bloqueado por fecha</option>
+                <option value="locked">Módulo sin terminar</option>
                 <option value="low-attendance">Falta asistencia</option>
                 <option value="no-classes">Sin clases</option>
                 <option value="blocked">Bloqueada por admin</option>

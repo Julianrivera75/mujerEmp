@@ -1,11 +1,19 @@
-import { loadDaySummaries } from './attendance-days-db';
+import { loadDaySummaries, loadModuleClassDays } from './attendance-days-db';
 import { summarizeByMonth } from './attendance-days';
-import { type CertificateOverrideAction, type CertificateRule, moduleStatus } from './certificate-eligibility';
-import { attendancePercentage, CERTIFICATE_MODULES, certificateOpensAt, type ModuleStatus } from './modules';
+import {
+  type CertificateOverrideAction,
+  type CertificateRule,
+  moduleOpensAt,
+  moduleStatus,
+} from './certificate-eligibility';
+import { attendancePercentage, CERTIFICATE_MODULES, type ModuleStatus } from './modules';
 import prisma from './prisma';
 
-/** Umbral de respaldo si a un módulo le falta la fila de regla (no debería pasar: la migración siembra las 5). */
-const FALLBACK_RULE: CertificateRule = { ruleType: 'MIN_ATTENDANCE_PERCENT', threshold: 80 };
+/**
+ * Umbral de respaldo si a un módulo le falta la fila de regla (no debería pasar: la migración siembra las 5). Es el
+ * 100 % de asistencia, la regla vigente para todos los módulos (ver docs/decisiones.md).
+ */
+const FALLBACK_RULE: CertificateRule = { ruleType: 'MIN_ATTENDANCE_PERCENT', threshold: 100 };
 
 /** Regla configurada de cada módulo (1 a 5), leída de `CertificateModuleRule`. */
 export async function getCertificateRules(): Promise<Map<number, CertificateRule>> {
@@ -35,7 +43,8 @@ export interface ModuleEligibility {
   percentage: number;
   attended: number;
   total: number;
-  opensAt: string;
+  /** Inicio del día siguiente a la última clase del módulo; null si el módulo aún no tiene clases. */
+  opensAt: string | null;
   rule: CertificateRule;
   override: CertificateOverrideInfo | null;
 }
@@ -86,12 +95,21 @@ export async function loadModuleEligibility(
   if (studentIds.length === 0) return new Map();
   const now = options.now ?? new Date();
 
-  const [summaries, rules, exemptRows, overrides] = await Promise.all([
+  const [summaries, rules, exemptRows, overrides, classDays, issuances] = await Promise.all([
     loadDaySummaries(studentIds, { ...options, now }),
     getCertificateRules(),
     prisma.user.findMany({ where: { id: { in: [...studentIds] } }, select: { id: true, certificateExempt: true } }),
     loadActiveOverrides(studentIds),
+    loadModuleClassDays(CERTIFICATE_MODULES.map((m) => m.monthKey)),
+    prisma.certificateIssuance.findMany({
+      where: { studentId: { in: [...studentIds] } },
+      select: { studentId: true, moduleNumber: true },
+    }),
   ]);
+  const issued = new Set(issuances.map((i) => `${i.studentId}:${i.moduleNumber}`));
+  const opensAtByMonth = new Map(
+    CERTIFICATE_MODULES.map((m) => [m.monthKey, moduleOpensAt(classDays.get(m.monthKey) ?? [])]),
+  );
   const exemptById = new Map(exemptRows.map((u) => [u.id, u.certificateExempt]));
 
   return new Map(
@@ -105,15 +123,25 @@ export async function loadModuleEligibility(
         const attended = month?.attendedDays ?? 0;
         const rule = rules.get(module.number) ?? FALLBACK_RULE;
         const override = studentOverrides?.get(module.number) ?? null;
+        const opensAt = opensAtByMonth.get(module.monthKey) ?? null;
         return {
           number: module.number,
           title: module.title,
           monthKey: module.monthKey,
-          status: moduleStatus(module.monthKey, now, attended, total, rule, exempt, override?.action),
+          status: moduleStatus(
+            opensAt,
+            now,
+            attended,
+            total,
+            rule,
+            exempt,
+            override?.action,
+            issued.has(`${studentId}:${module.number}`),
+          ),
           percentage: attendancePercentage(attended, total),
           attended,
           total,
-          opensAt: certificateOpensAt(module.monthKey).toISOString(),
+          opensAt: opensAt ? opensAt.toISOString() : null,
           rule,
           override,
         };

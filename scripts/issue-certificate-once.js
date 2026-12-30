@@ -25,7 +25,6 @@ const { PrismaClient, Prisma } = require('@prisma/client');
 const { PDFDocument, rgb, StandardFonts } = require('pdf-lib');
 
 // Mismos datos que src/lib/modules.ts — mantener en sync si cambia el arte o las líneas.
-const CERTIFICATE_WINDOW_DAYS = 5;
 const CERTIFICATE_MODULES = [
   {
     number: 1,
@@ -64,12 +63,6 @@ const CERTIFICATE_MODULES = [
   },
 ];
 const CERTIFICATE_ART_SIZE = { width: 1776, height: 1296 };
-
-function certificateOpensAt(monthKey) {
-  const [year, month] = monthKey.split('-').map(Number);
-  const lastDay = new Date(year, month, 0).getDate();
-  return new Date(year, month - 1, lastDay - CERTIFICATE_WINDOW_DAYS + 1);
-}
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function generateVerificationCode(year) {
@@ -184,11 +177,7 @@ async function main() {
       );
     }
 
-    const now = new Date();
-    if (now < certificateOpensAt(module.monthKey)) {
-      throw new Error(`El Módulo ${moduleNumber} todavía no abre su ventana de certificación.`);
-    }
-
+    // Las Madrinas tienen los certificados desde el día cero (igual que moduleStatus en la app): sin fecha de apertura.
     const studentName = student.name;
     const studentNumber = student.memberNumber ?? '';
     const issuance = await getOrCreateIssuance(prisma, studentId, moduleNumber, studentName, studentNumber);

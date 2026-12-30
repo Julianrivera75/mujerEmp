@@ -83,8 +83,8 @@ describe('GET /api/certificates', () => {
     const res = await read(await list());
     // Módulo 1 tiene la excepción de "al menos un día": con 1 de 2 asistida, ya está disponible.
     expect(res.body.modules[0]).toMatchObject({ number: 1, status: 'available' });
-    // Módulo 2 no tiene clases propias de la estudiante (la "Ajena" no cuenta: no está inscrita).
-    expect(res.body.modules[1]).toMatchObject({ number: 2, status: 'no-classes' });
+    // Módulo 2 (noviembre) todavía no tiene clases programadas: sigue bloqueado.
+    expect(res.body.modules[1]).toMatchObject({ number: 2, status: 'locked' });
   });
 
   it('entrar a una sola charla del día basta: varias charlas el mismo día cuentan un solo día', async () => {
@@ -98,15 +98,45 @@ describe('GET /api/certificates', () => {
     expect(first).toMatchObject({ number: 1, status: 'available' });
   });
 
-  it('el estado depende de la fecha: bloqueado antes de la ventana y disponible después con 80 %', async () => {
-    await octoberClass('Clase 1', true);
+  it('se habilita al terminar el módulo: bloqueado hasta el día de la última clase y disponible al día siguiente', async () => {
+    await octoberClass('Clase 1', true, 6);
+    await octoberClass('Clase 2', true, 20);
+
+    actAs(w.sofia);
+    // Ya pasó la primera clase, pero el módulo sigue en curso.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 12) });
+    expect((await read(await list())).body.modules[0].status).toBe('locked');
+
+    vi.setSystemTime(new Date(2026, 9, 22));
+    const first = (await read(await list())).body.modules[0];
+    expect(first.status).toBe('available');
+    // Inicio del 21 de octubre en Colombia: el día siguiente a la última clase.
+    expect(first.opensAt).toBe('2026-10-21T05:00:00.000Z');
+  });
+
+  it('una clase futura del módulo, aunque sea de otra persona, mantiene el certificado bloqueado', async () => {
+    await octoberClass('Clase 1', true, 6);
+    await prisma.classSession.create({
+      data: {
+        title: 'Cierre del módulo',
+        dateStart: new Date(2026, 9, 27, 15),
+        dateEnd: new Date(2026, 9, 27, 17),
+        monthKey: '2026-10',
+        mentorId: w.carolina.id,
+        meetLink: 'https://meet.google.com/abc-defg-hij',
+      },
+    });
 
     actAs(w.sofia);
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 20) });
     expect((await read(await list())).body.modules[0].status).toBe('locked');
+  });
 
-    vi.setSystemTime(new Date(2026, 9, 29));
-    expect((await read(await list())).body.modules[0].status).toBe('available');
+  it('un módulo sin clases programadas sigue bloqueado y sin fecha de apertura', async () => {
+    actAs(w.sofia);
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 29) });
+    const second = (await read(await list())).body.modules[1];
+    expect(second).toMatchObject({ number: 2, status: 'locked', opensAt: null });
   });
 
   it('una estudiante sin asistencia en el módulo no lo obtiene', async () => {

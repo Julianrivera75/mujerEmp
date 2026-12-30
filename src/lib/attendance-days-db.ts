@@ -90,3 +90,37 @@ export async function countAttendanceDays(): Promise<number> {
     ) AS days`;
   return Number(rows[0]?.count ?? 0);
 }
+
+/**
+ * Días con clase (AAAA-MM-DD, hora de Colombia) de cada mes pedido, de todo el programa: clases no canceladas y con
+ * enlace de Meet, incluidas las que todavía no ocurren. Con esto se sabe cuándo termina cada módulo
+ * (`moduleOpensAt`). Una sola consulta para todos los meses.
+ */
+export async function loadModuleClassDays(monthKeys: readonly string[]): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>(monthKeys.map((key) => [key, []]));
+  if (monthKeys.length === 0) return result;
+
+  const sorted = [...monthKeys].sort();
+  const [firstYear, firstMonth] = sorted[0].split('-').map(Number);
+  const [lastYear, lastMonth] = (sorted.at(-1) as string).split('-').map(Number);
+  // Un mes de margen a cada lado: el día en Colombia de una clase cerca de medianoche puede caer en el mes vecino.
+  const rangeStart = new Date(Date.UTC(firstYear, firstMonth - 2, 1));
+  const rangeEnd = new Date(Date.UTC(lastYear, lastMonth + 1, 1));
+
+  const classes = await prisma.classSession.findMany({
+    where: { status: { not: 'CANCELADA' }, meetLink: { not: null }, dateStart: { gte: rangeStart, lt: rangeEnd } },
+    select: { dateStart: true, meetLink: true },
+  });
+
+  const days = new Map<string, Set<string>>();
+  for (const c of classes) {
+    if (!c.meetLink) continue;
+    const day = dayKeyOf(c.dateStart);
+    const key = day.slice(0, 7);
+    if (!result.has(key)) continue;
+    if (!days.has(key)) days.set(key, new Set());
+    days.get(key)?.add(day);
+  }
+  for (const [key, set] of days) result.set(key, [...set].sort());
+  return result;
+}

@@ -82,8 +82,11 @@ Los archivos del bucket no forman parte de esa copia.
 Los cinco módulos de la cohorte se definen en `src/lib/modules.ts`: mes (`monthKey`, igual al de las clases), título, fecha de emisión que ya viene impresa en el arte y la posición del nombre y del número de estudiante sobre la imagen.
 
 - Los artes están en `public/certificados/modulo-N.jpg` (1776 x 1296). La fecha y el resto del diseño son parte de la imagen; el sistema solo estampa el nombre completo y el número de estudiante, por eso la fecha no cambia según el día de descarga.
-- El certificado de un módulo se habilita en los últimos 5 días del mes y exige el porcentaje mínimo de asistencia (`CERTIFICATE_MIN_ATTENDANCE_PERCENT` en `src/lib/legal.ts`, hoy 80 %) a las clases de ese mes en las que la estudiante está inscrita.
-- La API `GET /api/certificates` calcula el estado; la página `/estudiante/certificado` compone la imagen en el navegador.
+- El certificado de un módulo se habilita **al terminar el módulo**: desde las 00:00 (hora de Colombia) del día siguiente a la última clase programada del mes, contando también las clases futuras. Un módulo sin clases programadas sigue bloqueado (`moduleOpensAt` en `src/lib/certificate-eligibility.ts`).
+- Exige el **100 % de asistencia por día** en todos los módulos (tabla `CertificateModuleRule`, editable desde Certificados). Un día cuenta como asistido si la estudiante entró a al menos una de las charlas de ese día. Ver `docs/decisiones.md` (ADR-001).
+- Las madrinas (`certificateExempt`) tienen los cinco certificados desde el día cero. Quien ya descargó un certificado lo conserva aunque la regla cambie después. Las autorizaciones y bloqueos manuales de admin siguen mandando.
+- La asistencia se registra cuando la estudiante pulsa «Entrar a la clase» en la plataforma. Si entró a Meet por otro camino (enlace de WhatsApp, calendario), no queda registrada: corrígela en **Asistencias → Marcar asistencia manual**, que con la regla del 100 % es la vía para no dejarla sin certificado.
+- La API `GET /api/certificates` calcula el estado y `GET /api/certificates/pdf` genera el PDF en el servidor (revalida la elegibilidad).
 - Para cambiar un arte, reemplaza el archivo con el mismo nombre. Si el nuevo diseño mueve las líneas en blanco, ajusta las coordenadas del módulo y revisa el resultado con un nombre largo.
 - El diploma final de graduación se gestiona aparte y no se sirve desde la plataforma.
 

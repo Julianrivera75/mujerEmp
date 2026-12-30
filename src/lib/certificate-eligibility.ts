@@ -1,4 +1,5 @@
-import { attendancePercentage, certificateOpensAt, type ModuleStatus } from './modules';
+import { attendancePercentage, type ModuleStatus } from './modules';
+import { bogotaDayRangeUtc } from './schedule-overlap';
 import type { CERTIFICATE_RULE_TYPES } from './validators';
 
 /**
@@ -20,28 +21,43 @@ export function meetsRule(rule: CertificateRule, attended: number, total: number
 export type CertificateOverrideAction = 'AUTHORIZED' | 'BLOCKED';
 
 /**
- * Estado del certificado de un módulo: se habilita al entrar en la ventana final del mes
- * y exige que la asistencia cumpla la regla configurada para ese módulo.
+ * Momento en que se habilita el certificado de un módulo: el inicio (00:00 en Colombia) del día siguiente a su
+ * último día con clase. `classDays` son los días (AAAA-MM-DD, hora de Colombia) con clase del módulo, incluidas las
+ * que aún no ocurren: así no se abre a mitad de módulo. Sin clases programadas no hay fecha (null).
+ */
+export function moduleOpensAt(classDays: readonly string[]): Date | null {
+  if (classDays.length === 0) return null;
+  const lastDay = [...classDays].sort().at(-1) as string;
+  return bogotaDayRangeUtc(lastDay)[1];
+}
+
+/**
+ * Estado del certificado de un módulo: se habilita al terminar el módulo (`opensAt`, ver `moduleOpensAt`) y exige
+ * que la asistencia cumpla la regla configurada para ese módulo.
  *
  * `exempt` ("Madrina", ya pagó su cupo) tiene los 5 certificados disponibles desde el día uno,
- * sin importar la fecha, el mes del módulo ni la asistencia — bypass total y permanente. La única
+ * sin importar la fecha, el módulo ni la asistencia — bypass total y permanente. La única
  * excepción es un `override` `BLOCKED` puntual de admin, que bloquea igual a una estudiante exenta.
  *
  * Para una estudiante NO exenta, `override` manda sobre la regla de asistencia (`AUTHORIZED` la
- * salta, `BLOCKED` bloquea aunque cumpla la regla) pero nunca adelanta la fecha: antes de la
- * ventana de certificación el módulo sigue `locked` sin importar el override.
+ * salta, `BLOCKED` bloquea aunque cumpla la regla) pero nunca adelanta la fecha: mientras el módulo
+ * no termine (o no tenga clases programadas) sigue `locked` sin importar el override.
+ *
+ * `issued`: la estudiante ya descargó este certificado. Lo conserva aunque la regla se haya endurecido después
+ * (por ejemplo, el paso al 100 %): un certificado emitido no se retira, salvo bloqueo manual de admin.
  */
 export function moduleStatus(
-  monthKey: string,
+  opensAt: Date | null,
   now: Date,
   attended: number,
   total: number,
   rule: CertificateRule,
   exempt = false,
   override?: CertificateOverrideAction,
+  issued = false,
 ): ModuleStatus {
-  if (exempt) return override === 'BLOCKED' ? 'blocked' : 'available';
-  if (now < certificateOpensAt(monthKey)) return 'locked';
+  if (exempt || issued) return override === 'BLOCKED' ? 'blocked' : 'available';
+  if (!opensAt || now < opensAt) return 'locked';
   if (override === 'BLOCKED') return 'blocked';
   if (override === 'AUTHORIZED') return 'available';
   if (total === 0) return 'no-classes';
