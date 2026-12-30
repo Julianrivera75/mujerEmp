@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar as CalendarIcon, PlusCircle, Users, Video, Youtube, Clock, Edit3, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
@@ -97,12 +97,18 @@ export default function AdminClassesPage() {
     }
   };
 
+  // Mes pedido más reciente: una respuesta de un mes anterior que llega tarde se descarta.
+  const latestMonthRef = useRef('');
+
   const loadClasses = async (monthKey: string) => {
+    latestMonthRef.current = monthKey;
+    const isStale = () => latestMonthRef.current !== monthKey;
     try {
       setLoading(true);
       setClassesError('');
       const classesRes = await fetch(`/api/classes?monthKey=${monthKey}`);
       const classesData = await classesRes.json().catch(() => ({}));
+      if (isStale()) return;
       if (!classesRes.ok) {
         logClientError('Error al cargar las clases:', `HTTP ${classesRes.status}`);
         setClassesError(classesData.error || 'No se pudieron cargar las clases.');
@@ -110,10 +116,11 @@ export default function AdminClassesPage() {
       }
       setClasses(classesData.classes || []);
     } catch (err) {
+      if (isStale()) return;
       logClientError('Error al cargar las clases:', err);
       setClassesError('Error de conexión al cargar las clases.');
     } finally {
-      setLoading(false);
+      if (!isStale()) setLoading(false);
     }
   };
 

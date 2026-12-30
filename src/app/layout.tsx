@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import { Bricolage_Grotesque, Figtree, Cormorant_Garamond } from 'next/font/google';
 import MotionProvider from '@/components/MotionProvider';
-import DomTranslateGuard from '@/components/DomTranslateGuard';
 import { ToastProvider } from '@/components/ui/Toast';
 import BackgroundFX from '@/components/fx/BackgroundFX';
 import './globals.css';
@@ -59,7 +58,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Saltar al contenido
         </a>
-        <DomTranslateGuard />
         <MotionProvider>
           <ToastProvider>
             <BackgroundFX />

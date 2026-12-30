@@ -1,4 +1,4 @@
-import { attendancePercentage, type ModuleStatus } from './modules';
+import { type ModuleStatus } from './modules';
 import { bogotaDayRangeUtc } from './schedule-overlap';
 import type { CERTIFICATE_RULE_TYPES } from './validators';
 
@@ -14,7 +14,8 @@ export interface CertificateRule {
 /** ¿La asistencia de la estudiante en el módulo cumple la regla configurada? */
 export function meetsRule(rule: CertificateRule, attended: number, total: number): boolean {
   if (rule.ruleType === 'MIN_ATTENDED_DAYS') return attended >= rule.threshold;
-  return attendancePercentage(attended, total) >= rule.threshold;
+  // Comparación entera, sin redondear: con el 100 % vigente, 199 de 200 días (99,5 %) no puede contar como 100 %.
+  return total > 0 && attended * 100 >= rule.threshold * total;
 }
 
 /** Autorización o bloqueo manual del certificado de este módulo para esta estudiante, si existe una activa. */

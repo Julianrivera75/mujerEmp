@@ -177,7 +177,12 @@ export function ClassFormModal({
     setSlots((prev) => [...prev, emptySlot(mentors, lastEnd, new Date(lastEnd.getTime() + 60 * 60 * 1000))]);
   };
 
-  const removeSlot = (index: number) => setSlots((prev) => prev.filter((_, i) => i !== index));
+  const removeSlot = (index: number) => {
+    setSlots((prev) => prev.filter((_, i) => i !== index));
+    // La subida del bloque quitado se cancela al desmontarse: su marca de "subiendo" se descarta y las de los bloques
+    // siguientes bajan un índice. Si no, "Guardar" quedaba deshabilitado hasta cerrar el formulario.
+    setBusySlots((prev) => new Set([...prev].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
+  };
 
   const moveSlot = (index: number, direction: -1 | 1) => {
     const target = index + direction;
@@ -185,6 +190,19 @@ export function ClassFormModal({
     setSlots((prev) => {
       const next = [...prev];
       [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+    // La marca de "subiendo" viaja con su bloque.
+    setBusySlots((prev) => {
+      if (prev.has(index) === prev.has(target)) return prev;
+      const next = new Set(prev);
+      for (const [from, to] of [
+        [index, target],
+        [target, index],
+      ]) {
+        if (prev.has(from)) next.add(to);
+        else next.delete(to);
+      }
       return next;
     });
   };

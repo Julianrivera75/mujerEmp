@@ -389,7 +389,7 @@ export default function AdminAttendancePage() {
               <SkeletonRow key={i} />
             ))}
           </div>
-        ) : filteredDays.length === 0 ? (
+        ) : loadError ? null : filteredDays.length === 0 ? (
           <EmptyState icon={CheckCircle2} title="No se encontraron registros de asistencia" />
         ) : (
           <ResponsiveTable

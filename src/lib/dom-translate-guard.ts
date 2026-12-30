@@ -9,6 +9,10 @@
  * La plataforma ya pide no ser traducida (`translate="no"` y `<meta name="google" content="notranslate">`); este
  * parche cubre a los traductores que ignoran esas marcas: si el nodo ya no es hijo, se omite la operación en vez de
  * romper la página.
+ *
+ * Costo aceptado: en ese caso un texto puede quedar sin actualizar hasta el siguiente render, y el parche es global
+ * (también silencia el mismo error si lo provocara otro código). Se registra en el servidor la primera vez por pestaña.
+ * Se instala desde src/instrumentation-client.ts, antes de la hidratación.
  */
 
 interface NodeLike {

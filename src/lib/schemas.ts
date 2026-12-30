@@ -466,11 +466,16 @@ export const revokeCertificateOverrideSchema = z.object({
   revokedReason: optionalText(500),
 });
 
-/** Quita datos personales que un mensaje de error del navegador podría arrastrar (correos y números largos). */
+/**
+ * Quita datos personales que un mensaje de error del navegador podría arrastrar (correos, teléfonos y documentos,
+ * también con separadores) y los caracteres de control (un salto de línea permitiría falsificar líneas del registro).
+ */
 const redactClientText = (value: string) =>
   value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/[^\s@]+@[^\s@]+/g, '[correo]')
-    .replace(/\d{6,}/g, '[número]')
+    .replace(/\+?\d[\d\s().-]{4,}\d/g, '[número]')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -484,5 +489,5 @@ export const clientErrorSchema = z.object({
     .max(200)
     .optional()
     .default('')
-    .transform((v) => v.split(/[?#]/)[0]),
+    .transform((v) => redactClientText(v.split(/[?#]/)[0])),
 });

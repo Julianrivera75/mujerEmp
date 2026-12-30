@@ -24,7 +24,13 @@ const VALUE_POINTS = [
 
 /** Solo rutas internas: el destino viene del servidor, pero nunca debe sacar a la persona del sitio. */
 function safeRedirect(url: unknown): string {
-  return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : '/';
+  if (typeof url !== 'string' || !url.startsWith('/') || url.includes('\\')) return '/';
+  try {
+    // "//otro.sitio" o "/\\otro.sitio" se resuelven fuera del origen: solo se acepta el mismo sitio.
+    return new URL(url, window.location.origin).origin === window.location.origin ? url : '/';
+  } catch {
+    return '/';
+  }
 }
 
 function LoginFormContent() {

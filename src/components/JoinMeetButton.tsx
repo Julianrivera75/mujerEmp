@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AlertTriangle, Video, CheckCircle, ExternalLink } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Button } from '@/components/ui/Button';
@@ -38,6 +38,7 @@ export default function JoinMeetButton({
   // Aviso persistente (no un toast que se pierde mientras la persona está en Meet): con la regla del 100 %, una
   // asistencia que no quedó registrada deja sin certificado.
   const [markError, setMarkError] = useState('');
+  const inFlightRef = useRef(false);
   const safeMeetLink = safeHref(meetLink);
 
   // La asistencia se registra en segundo plano: abrir Meet no puede esperar a la red, porque en iPhone el navegador
@@ -52,6 +53,17 @@ export default function JoinMeetButton({
     });
 
   const registerAttendance = async () => {
+    // Toques repetidos durante el reintento no disparan más registros (el servidor es idempotente, pero sobra).
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      await registerAttendanceOnce();
+    } finally {
+      inFlightRef.current = false;
+    }
+  };
+
+  const registerAttendanceOnce = async () => {
     setMarkError('');
     let res: Response;
     try {

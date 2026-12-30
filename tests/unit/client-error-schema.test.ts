@@ -17,4 +17,9 @@ describe('clientErrorSchema', () => {
     expect(clientErrorSchema.safeParse({ context: 'x', message: 'a'.repeat(301) }).success).toBe(false);
     expect(clientErrorSchema.parse({ context: 'x' })).toEqual({ context: 'x', message: '', path: '' });
   });
+
+  it('también tapa teléfonos con separadores y quita los caracteres de control', () => {
+    const parsed = clientErrorSchema.parse({ context: 'x', message: 'Llamar al 300-123-4567\r\nfin' });
+    expect(parsed.message).toBe('Llamar al [número] fin');
+  });
 });

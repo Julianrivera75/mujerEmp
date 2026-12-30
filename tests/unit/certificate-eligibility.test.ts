@@ -13,6 +13,7 @@ describe('meetsRule', () => {
     expect(meetsRule(rule, 5, 5)).toBe(true);
     expect(meetsRule(rule, 4, 5)).toBe(false); // 80 %
     expect(meetsRule(rule, 6, 7)).toBe(false); // 86 %
+    expect(meetsRule(rule, 199, 200)).toBe(false); // 99,5 %: no se redondea a 100
   });
 
   it('MIN_ATTENDED_DAYS exige una cantidad mínima de días, sin importar el porcentaje', () => {
