@@ -3,7 +3,7 @@
 import { resetNotificationPopups } from '@/components/NotificationPopups';
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { m } from 'framer-motion';
 import { ArrowRight, Lock, Mail, ShieldAlert, Video, ClipboardList, Award } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -14,6 +14,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 import { ParticleField } from '@/components/fx/ParticleField';
 import { AuroraBackground } from '@/components/fx/AuroraBackground';
 import { fadeUp, stagger } from '@/lib/motion';
+import { logClientError } from '@/lib/client-log';
 
 const VALUE_POINTS = [
   { icon: Video, text: 'Clases en vivo con tu mentora, sin salir de la plataforma' },
@@ -21,8 +22,12 @@ const VALUE_POINTS = [
   { icon: Award, text: 'Certificado de acreditación al completar tu formación' },
 ];
 
+/** Solo rutas internas: el destino viene del servidor, pero nunca debe sacar a la persona del sitio. */
+function safeRedirect(url: unknown): string {
+  return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : '/';
+}
+
 function LoginFormContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const inactiveParam = searchParams.get('error') === 'inactive';
 
@@ -45,7 +50,7 @@ function LoginFormContent() {
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         setError(data.error || 'No se pudo iniciar sesión.');
@@ -54,10 +59,12 @@ function LoginFormContent() {
       }
 
       resetNotificationPopups();
-      router.push(data.redirectUrl || '/');
-      router.refresh();
+      // Navegación completa en vez de router.push + router.refresh: las dos juntas compiten entre sí y a veces dejaban
+      // a la persona en esta pantalla con el botón cargando, aunque la sesión ya estaba abierta.
+      window.location.assign(safeRedirect(data.redirectUrl));
     } catch (err) {
-      setError('Error al conectar con el servidor.');
+      logClientError('Error al iniciar sesión:', err);
+      setError('Error al conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');
       setLoading(false);
     }
   };
