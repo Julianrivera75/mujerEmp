@@ -1,31 +1,33 @@
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
-import { Bricolage_Grotesque, Figtree, Cormorant_Garamond } from 'next/font/google';
+import localFont from 'next/font/local';
 import MotionProvider from '@/components/MotionProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import BackgroundFX from '@/components/fx/BackgroundFX';
 import './globals.css';
 
-const fontBody = Figtree({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+// Fuentes alojadas en el proyecto (src/app/fonts, subconjunto latin, que cubre el español): la compilación no
+// depende de Google Fonts, que a veces responde mal y rompía el despliegue en `next/font`.
+const fontBody = localFont({
+  src: [{ path: './fonts/figtree-latin-normal.woff2', weight: '400 700', style: 'normal' }],
   variable: '--font-body',
   display: 'swap',
 });
 
-const fontDisplay = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
+const fontDisplay = localFont({
+  src: [{ path: './fonts/bricolage-latin-normal.woff2', weight: '500 800', style: 'normal' }],
   variable: '--font-display',
   display: 'swap',
 });
 
-const fontDiploma = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  style: ['normal', 'italic'],
+const fontDiploma = localFont({
+  src: [
+    { path: './fonts/cormorant-latin-normal.woff2', weight: '500 700', style: 'normal' },
+    { path: './fonts/cormorant-latin-italic.woff2', weight: '500 700', style: 'italic' },
+  ],
   variable: '--font-diploma',
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
 });
 
 export const metadata: Metadata = {
