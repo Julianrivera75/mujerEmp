@@ -53,7 +53,8 @@ describe('POST /api/assignments', () => {
     classId: w.claseCarolina.id,
     title: 'Nueva tarea',
     description: 'Instrucciones',
-    dueDate: '2026-12-01T10:00',
+    // Relativa a hoy: una fecha fija vence con el calendario y la API rechaza tareas ya vencidas.
+    dueDate: new Date(Date.now() + 7 * 86400000).toISOString(),
   });
 
   it('una mentora no puede crear tareas en la clase de otra', async () => {
